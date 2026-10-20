@@ -15,6 +15,12 @@ SwiftUI update graph — smooth over hundreds of hosted subviews. A `@State`-dri
 transform re-evaluates the enclosing `ForEach` body every gesture tick, which tanks
 large trees. As of iOS 26 there is still no native SwiftUI 2D zoom that avoids that.
 
+One case the built-in pinch misses: SwiftUI buttons are gesture recognisers that
+begin at touch down, and with a finger on each of two of them the built-in pinch
+never begins. The arbitrator pinch still does, so it cancels those buttons (else
+the one under the lifted finger fires) and zooms in the built-in pinch's place,
+keeping the content point between the fingers between them.
+
 ## API
 
 ```swift

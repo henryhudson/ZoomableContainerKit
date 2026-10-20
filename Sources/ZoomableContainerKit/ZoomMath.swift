@@ -7,8 +7,8 @@
 //  view. Native UIScrollView pinch now owns zoom + focal anchoring, so the
 //  old rubber-band / focal-offset helpers are gone; what remains is the
 //  fit-zoom math, the drone-camera bottom-anchor clamp, the zoom and place
-//  kept across a resize, the two-finger pinch veto, and the deterministic
-//  double-tap rect.
+//  kept across a resize, the offset of a pinch the arbitrator follows, the
+//  two-finger pinch veto, and the deterministic double-tap rect.
 //
 //  Mostly internal — the apps reach the gesture math only through
 //  `ZoomableContainer`. `fitZoom` is public because hosts legitimately reuse
@@ -120,6 +120,16 @@ public enum ZoomMath {
         }
         return CGPoint(x: offset(centre.x, viewport.width, content.width),
                        y: offset(centre.y, viewport.height, content.height))
+    }
+
+    // MARK: - Pinch the arbitrator follows
+
+    /// The content offset that keeps content point `anchor` under
+    /// `viewportPoint` at `zoom`, stopped at the edges of `range`, the
+    /// offsets the scroll view's insets allow.
+    static func anchoredOffset(keeping anchor: CGPoint, at viewportPoint: CGPoint, zoom: CGFloat, range: CGRect) -> CGPoint {
+        CGPoint(x: Swift.min(Swift.max(anchor.x * zoom - viewportPoint.x, range.minX), range.maxX),
+                y: Swift.min(Swift.max(anchor.y * zoom - viewportPoint.y, range.minY), range.maxY))
     }
 
     // MARK: - Pinch veto

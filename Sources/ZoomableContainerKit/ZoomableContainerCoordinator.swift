@@ -358,21 +358,79 @@ extension ZoomableContainer {
 
         // MARK: Gestures
 
-        /// No-zoom arbitrator: the built-in pinch zooms; this only cancels
-        /// in-flight child taps (`cancelsTouchesInView`) on two-finger-down
-        /// and arms the haptic. Never touches `zoomScale`/`contentOffset`.
+        /// The arbitrator rides alongside the built-in pinch, which zooms.
+        /// It cancels in-flight child taps (`cancelsTouchesInView`) and the
+        /// content's own recognisers on two-finger-down, and arms the haptic.
+        /// When the built-in pinch has not begun with it, it zooms instead.
         @objc func handleArbitratorPinch(_ gesture: UIPinchGestureRecognizer) {
+            guard let scrollView = gesture.view as? UIScrollView else { return }
+            let builtInIsPinching = [.began, .changed].contains(scrollView.pinchGestureRecognizer?.state)
             switch gesture.state {
             case .began:
                 isPinching = true
+                cancelContentGestures()
+                if !builtInIsPinching, let hostedView {
+                    pinchStart = PinchStart(zoom: scrollView.zoomScale, anchor: gesture.location(in: hostedView))
+                    camera = .moved
+                }
                 if config.hapticsAtLimits { limitHaptic.prepare() }
                 hasPulsedAtLimit = false
+            case .changed:
+                guard let pinchStart, !builtInIsPinching else { return }
+                follow(gesture, from: pinchStart, in: scrollView)
             case .ended, .cancelled, .failed:
                 isPinching = false
+                pinchStart = nil
+                contentGestures.removeAll()
                 hasPulsedAtLimit = false
             default:
                 break
             }
+        }
+
+        /// The zoom, and the content point between the fingers, when the
+        /// arbitrator took a pinch the built-in pinch did not.
+        struct PinchStart {
+            var zoom: CGFloat
+            var anchor: CGPoint
+        }
+        private var pinchStart: PinchStart?
+
+        /// SwiftUI's buttons are recognisers on the hosted view that begin
+        /// at touch down. With a finger on each of two, the built-in pinch
+        /// never begins, and `cancelsTouchesInView` does not reach them, so
+        /// the button under the lifted finger would fire. The arbitrator
+        /// meets them when UIKit asks whether it may run alongside them.
+        private var contentGestures: [UIGestureRecognizer] = []
+
+        /// Turning a recogniser off and on again cancels it.
+        private func cancelContentGestures() {
+            for recognizer in contentGestures where recognizer.isEnabled {
+                recognizer.isEnabled = false
+                recognizer.isEnabled = true
+            }
+            contentGestures.removeAll()
+        }
+
+        /// Zooms by the pinch's scale within the limits, keeping the content
+        /// point it started between the fingers between them.
+        private func follow(_ gesture: UIPinchGestureRecognizer, from start: PinchStart, in scrollView: UIScrollView) {
+            scrollView.zoomScale = min(realMaxZoom, max(realMinZoom, start.zoom * gesture.scale))
+            let point = gesture.location(in: scrollView)
+            let offset = scrollView.contentOffset
+            let inset = scrollView.contentInset
+            let zoomed = scrollView.contentSize
+            let bounds = scrollView.bounds.size
+            scrollView.contentOffset = ZoomMath.anchoredOffset(
+                keeping: start.anchor,
+                at: CGPoint(x: point.x - offset.x, y: point.y - offset.y),
+                zoom: scrollView.zoomScale,
+                range: CGRect(
+                    x: -inset.left, y: -inset.top,
+                    width: max(0, zoomed.width + inset.left + inset.right - bounds.width),
+                    height: max(0, zoomed.height + inset.top + inset.bottom - bounds.height)
+                )
+            )
         }
 
         @objc func handleDoubleTap(_ gesture: UITapGestureRecognizer) {
@@ -413,7 +471,12 @@ extension ZoomableContainer {
             _ gestureRecognizer: UIGestureRecognizer,
             shouldRecognizeSimultaneouslyWith otherGestureRecognizer: UIGestureRecognizer
         ) -> Bool {
-            true
+            if gestureRecognizer is UIPinchGestureRecognizer, let hostedView,
+               let view = otherGestureRecognizer.view, view.isDescendant(of: hostedView),
+               !contentGestures.contains(where: { $0 === otherGestureRecognizer }) {
+                contentGestures.append(otherGestureRecognizer)
+            }
+            return true
         }
 
         /// Veto for the arbitrator (and any recogniser whose delegate is

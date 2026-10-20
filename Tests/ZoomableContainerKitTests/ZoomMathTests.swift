@@ -76,6 +76,42 @@ struct ZoomMathAnchorClampTests {
     }
 }
 
+// MARK: - anchoredOffset
+
+@Suite("ZoomMath.anchoredOffset")
+struct ZoomMathAnchoredOffsetTests {
+    @Test("the content point stays under the same place in the view")
+    func keepsThePoint() {
+        // Content point (100, 50) at zoom 2 lies at (200, 100) in the zoomed
+        // content; to sit under view point (60, 40) the offset is (140, 60).
+        let offset = ZoomMath.anchoredOffset(
+            keeping: CGPoint(x: 100, y: 50), at: CGPoint(x: 60, y: 40), zoom: 2,
+            range: CGRect(x: -500, y: -500, width: 1000, height: 1000)
+        )
+        #expect(offset == CGPoint(x: 140, y: 60))
+    }
+
+    @Test("an offset beyond the scroll range stops at its edges")
+    func stopsAtTheEdges() {
+        // (10, 900) at zoom 1 under (300, 0) wants (-290, 900).
+        let offset = ZoomMath.anchoredOffset(
+            keeping: CGPoint(x: 10, y: 900), at: CGPoint(x: 300, y: 0), zoom: 1,
+            range: CGRect(x: -20, y: 0, width: 100, height: 400)
+        )
+        #expect(offset == CGPoint(x: -20, y: 400))
+    }
+
+    @Test("an axis with no scroll range keeps its one offset")
+    func fixedAxis() {
+        // Content narrower than the view: centring insets leave one offset.
+        let offset = ZoomMath.anchoredOffset(
+            keeping: CGPoint(x: 50, y: 50), at: CGPoint(x: 0, y: 0), zoom: 3,
+            range: CGRect(x: -40, y: -40, width: 0, height: 0)
+        )
+        #expect(offset == CGPoint(x: -40, y: -40))
+    }
+}
+
 // MARK: - allowPinch
 
 @Suite("ZoomMath.allowPinch")
