@@ -21,6 +21,9 @@ struct ZoomableContainerMacTests {
     private func host<V: View>(_ view: V, size: CGSize) -> (NSWindow, NSScrollView) {
         let window = NSWindow(contentRect: CGRect(origin: .zero, size: size),
                               styleMask: [.borderless], backing: .buffered, defer: false)
+        // Swift owns the window; AppKit's own release on close would free it
+        // twice (the autorelease-pool crash this guards against).
+        window.isReleasedWhenClosed = false
         window.contentView = NSHostingView(rootView: view.frame(width: size.width, height: size.height))
         window.contentView?.layoutSubtreeIfNeeded()
         window.layoutIfNeeded()
