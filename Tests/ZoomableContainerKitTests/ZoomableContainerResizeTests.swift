@@ -8,6 +8,8 @@
 //  scripted on the Duo simulator, so a window resize stands in for one.
 //
 
+#if canImport(UIKit)
+
 import Testing
 import SwiftUI
 import UIKit
@@ -292,3 +294,5 @@ private func onScreen(_ point: CGPoint, in scrollView: UIScrollView) throws -> C
     let inScrollView = scrollView.convert(point, from: content)
     return CGPoint(x: inScrollView.x - scrollView.bounds.minX, y: inScrollView.y - scrollView.bounds.minY)
 }
+
+#endif

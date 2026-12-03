@@ -22,6 +22,8 @@
 //    vetoed (both the zoom and the arbitrator) so it reads as two drags.
 //
 
+#if canImport(UIKit)
+
 import SwiftUI
 import UIKit
 
@@ -156,3 +158,5 @@ public struct ZoomableContainer<Content: View>: UIViewRepresentable {
         coordinator.contentWorldSize = contentSize
     }
 }
+
+#endif
