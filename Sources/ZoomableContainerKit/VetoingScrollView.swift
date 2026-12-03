@@ -14,6 +14,8 @@
 //      the initial zoom and the re-framing after a resize need this trigger.
 //
 
+#if canImport(UIKit)
+
 import UIKit
 
 final class VetoingScrollView: UIScrollView {
@@ -56,3 +58,5 @@ final class VetoingScrollView: UIScrollView {
         return super.hitTest(point, with: event)
     }
 }
+
+#endif
